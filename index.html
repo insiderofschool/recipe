@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="description" content="2人分の1週間のお弁当と夕食を、在庫・ジャンル・お気に入りから組み立てて買い物リストを自動作成するアプリ。">
+<meta name="theme-color" content="#3F6B5A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="献立メーカー">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%233F6B5A'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle' fill='white' font-family='sans-serif'%3E%F0%9F%8D%B1%3C/text%3E%3C/svg%3E">
+<link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22%E9%80%B1%E9%96%93%E7%8C%AE%E7%AB%8B%E3%83%A1%E3%83%BC%E3%82%AB%E3%83%BC%22%2C%22short_name%22%3A%22%E7%8C%AE%E7%AB%8B%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23FBF9F4%22%2C%22theme_color%22%3A%22%233F6B5A%22%7D">
+<title>週間献立メーカー</title>
+<style>
+  :root{
+    --paper:#FBF9F4; --card:#FFFFFF; --ink:#2B2620; --sub:#7A7268;
+    --line:#E7E1D6; --line2:#F0EBE1;
+    --wa:#5E7A4E;   /* 和 */
+    --chu:#C24A4A;  /* 中 */
+    --yo:#E08A4B;   /* 洋 */
+    --men:#8A6A3E;  /* 麺 */
+    --egg:#E8B84B; --accent:#3F6B5A;
+    --shadow:0 1px 2px rgba(43,38,32,.05),0 6px 18px rgba(43,38,32,.06);
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic","YuGothic",Meiryo,system-ui,sans-serif;
+    background:var(--paper); color:var(--ink); line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:0 16px 80px}
+  header.top{
+    padding:26px 0 14px; border-bottom:1px solid var(--line);
+    display:flex; align-items:flex-end; justify-content:space-between; flex-wrap:wrap; gap:12px;
+  }
+  .title h1{font-size:26px;margin:0;letter-spacing:.04em;font-weight:800}
+  .title p{margin:4px 0 0;color:var(--sub);font-size:13px}
+  .top-actions{display:flex;gap:8px;flex-wrap:wrap}
+  button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+  .btn{
+    border:1px solid var(--line); background:var(--card); color:var(--ink);
+    padding:8px 14px;border-radius:10px;font-size:13px;font-weight:600;
+    transition:.15s; white-space:nowrap;
+  }
+  .btn:hover{border-color:var(--accent);color:var(--accent)}
+  .btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .btn.primary:hover{filter:brightness(1.06);color:#fff}
+  .btn.sm{padding:5px 10px;font-size:12px}
+  .btn.ghost{background:transparent}
+
+  /* tabs */
+  nav.tabs{display:flex;gap:4px;margin:18px 0 22px;border-bottom:1px solid var(--line);overflow-x:auto}
+  .tab{
+    padding:11px 16px;font-size:14px;font-weight:700;color:var(--sub);
+    border-bottom:3px solid transparent;white-space:nowrap;
+  }
+  .tab.active{color:var(--ink);border-bottom-color:var(--accent)}
+  .panel{display:none;animation:fade .25s ease}
+  .panel.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){.panel{animation:none}}
+
+  /* cards */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+  .section-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:24px 0 10px;flex-wrap:wrap}
+  .section-h h2{font-size:17px;margin:0;font-weight:800;letter-spacing:.03em}
+  .section-h .hint{color:var(--sub);font-size:12.5px;font-weight:500}
+
+  /* genre chips */
+  .gchip{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:800;
+    padding:2px 9px;border-radius:999px;color:#fff;letter-spacing:.04em}
+  .g-和{background:var(--wa)} .g-中{background:var(--chu)} .g-洋{background:var(--yo)} .g-麺{background:var(--men)}
+  .g-作り置き{background:var(--accent)} .g-弁当{background:#9A8FA0}
+  .tagpill{display:inline-block;font-size:10.5px;font-weight:700;color:var(--sub);
+    border:1px solid var(--line);border-radius:999px;padding:1px 8px;margin-left:5px}
+
+  /* week grid */
+  .week{display:grid;grid-template-columns:1fr;gap:10px}
+  .day{display:grid;grid-template-columns:74px 1fr;gap:0;align-items:stretch;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+  .day .dname{background:var(--line2);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 4px;font-weight:800}
+  .day .dname .wd{font-size:16px} .day .dname .lbl{font-size:10px;color:var(--sub);margin-top:2px}
+  .day.weekend .dname{background:#F3EEE2}
+  .day .dbody{padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+  .dinner-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  select{font-family:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);max-width:100%}
+  select.genre{font-weight:700}
+  .dish-name{font-weight:700;font-size:14.5px}
+  .dish-meta{color:var(--sub);font-size:12px}
+  .bento-line{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--sub)}
+  .bento-line b{color:var(--ink);font-weight:700}
+  .ok-badge{display:inline-block;font-size:11.5px;font-weight:800;color:#fff;background:var(--wa);border-radius:999px;padding:2px 11px}
+  .buy-badge{display:inline-block;font-size:11.5px;font-weight:700;color:var(--yo);background:#FBF1E6;border:1px solid #F0D9BE;border-radius:999px;padding:2px 11px}
+  .recent-tag{display:inline-block;font-size:10.5px;font-weight:700;color:#8A6A3E;background:#F3ECDD;border-radius:999px;padding:1px 9px}
+  .heart{background:none;border:none;cursor:pointer;font-size:17px;line-height:1;color:#C9A2A2;padding:0 2px}
+  .heart.on{color:var(--chu)}
+  .heart:hover{transform:scale(1.15)}
+  .ctrl-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+  .aw-btn.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .tray{display:inline-flex;gap:4px;flex-wrap:wrap}
+  .tray span{background:var(--line2);border-radius:6px;padding:1px 7px;font-size:11.5px;color:var(--ink)}
+
+  /* inventory */
+  table.inv{width:100%;border-collapse:collapse}
+  table.inv th,table.inv td{text-align:left;padding:8px 8px;border-bottom:1px solid var(--line2);font-size:13.5px}
+  table.inv th{color:var(--sub);font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+  .qtybox{display:inline-flex;align-items:center;gap:6px}
+  .qtybox button{width:26px;height:26px;border:1px solid var(--line);border-radius:7px;font-size:15px;font-weight:700;line-height:1;background:#fff}
+  .qtybox button:hover{border-color:var(--accent);color:var(--accent)}
+  .qtybox input{width:54px;text-align:center;border:1px solid var(--line);border-radius:7px;padding:4px;font-family:inherit;font-size:13px}
+  .cat-tag{font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;color:#fff}
+  .c-肉魚{background:#B5654A} .c-野菜{background:#6E8B4A} .c-豆腐卵{background:#C9A227} .c-乾物{background:#7E6A52} .c-調味料{background:#9A8FA0} .c-麺{background:#8A6A3E}
+  .addrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px;padding-top:14px;border-top:1px dashed var(--line)}
+  .addrow input,.addrow select{font-size:13px;padding:7px 8px;border:1px solid var(--line);border-radius:8px}
+  .addrow input.name{flex:1;min-width:140px}
+  .iconbtn{color:var(--sub);font-size:12px;font-weight:700}
+  .iconbtn:hover{color:var(--chu)}
+
+  /* quick-add buttons (ざっくり在庫) */
+  .qa-group{margin-bottom:14px}
+  .qa-label{font-size:11.5px;font-weight:800;color:var(--sub);letter-spacing:.06em;margin-bottom:7px}
+  .qa-btns{display:flex;flex-wrap:wrap;gap:8px}
+  .qa{border:1.5px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;
+    padding:7px 14px;font-size:13.5px;font-weight:700;transition:.12s;display:inline-flex;align-items:center;gap:6px}
+  .qa:hover{border-color:var(--accent)}
+  .qa.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .qa.on::before{content:"✓";font-size:12px}
+  .qa.veg.on{background:var(--wa);border-color:var(--wa)}
+  .qa.meat.on{background:var(--chu);border-color:var(--chu)}
+  .have-extra-chip{display:inline-flex;align-items:center;gap:6px;background:var(--accent);color:#fff;
+    border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;margin:0 6px 6px 0}
+  .have-extra-chip span{cursor:pointer;opacity:.85}
+
+  /* buy summary */
+  .buy-summary{display:flex;align-items:center;gap:14px;background:var(--ink);color:#fff;
+    border-radius:14px;padding:16px 20px;margin-bottom:18px;flex-wrap:wrap}
+  .buy-summary .bignum{font-size:34px;font-weight:800;line-height:1}
+  .buy-summary .bslabel{font-size:13px;opacity:.85}
+  .buy-summary .bsright{margin-left:auto;font-size:12.5px;opacity:.8;text-align:right;line-height:1.5}
+  .excluded-box{margin-top:8px;padding:14px 16px;border:1px dashed var(--line);border-radius:12px}
+  .excluded-box h3{font-size:12px;color:var(--sub);margin:0 0 8px;letter-spacing:.05em;font-weight:800}
+  .ex-chip{display:inline-block;background:var(--line2);color:var(--sub);border-radius:999px;
+    padding:3px 11px;font-size:12px;font-weight:600;margin:0 6px 6px 0;text-decoration:line-through}
+
+  /* shopping */
+  .shop-cat{margin-bottom:14px}
+  .shop-cat h3{font-size:13px;margin:0 0 6px;color:var(--sub);letter-spacing:.05em;font-weight:800}
+  .shop-item{display:flex;align-items:flex-start;gap:10px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:7px;background:var(--card)}
+  .shop-item input[type=checkbox]{margin-top:4px;width:17px;height:17px;accent-color:var(--accent);flex-shrink:0}
+  .shop-item.done .si-name{text-decoration:line-through;color:var(--sub)}
+  .si-main{flex:1}
+  .si-name{font-weight:700;font-size:14px}
+  .si-qty{color:var(--accent);font-weight:700;font-size:13px;margin-left:4px}
+  .si-memo{color:var(--sub);font-size:11.5px;margin-top:2px}
+  .empty{color:var(--sub);font-size:13.5px;padding:18px;text-align:center;border:1px dashed var(--line);border-radius:12px}
+
+  /* recipe */
+  .rfilter{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+  .rfilter button{border:1px solid var(--line);border-radius:999px;padding:5px 13px;font-size:12.5px;font-weight:700;background:#fff;color:var(--sub)}
+  .rfilter button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+  .rcard{padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer;transition:.15s}
+  .rcard:hover{border-color:var(--accent);transform:translateY(-1px);box-shadow:var(--shadow)}
+  .rcard .rn{font-weight:800;font-size:14.5px;margin:6px 0 4px}
+  .rcard .rm{color:var(--sub);font-size:12px}
+
+  /* modal */
+  .modal-bg{position:fixed;inset:0;background:rgba(43,38,32,.45);display:none;align-items:center;justify-content:center;padding:18px;z-index:50}
+  .modal-bg.open{display:flex}
+  .modal{background:var(--card);border-radius:16px;max-width:520px;width:100%;max-height:86vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+  .modal .mh{padding:18px 20px 12px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card)}
+  .modal .mh h3{margin:0 0 6px;font-size:19px;font-weight:800}
+  .modal .mb{padding:16px 20px 22px}
+  .modal h4{font-size:12px;color:var(--sub);letter-spacing:.06em;margin:14px 0 7px;font-weight:800}
+  .modal ul{margin:0;padding-left:20px}
+  .modal li{margin:3px 0;font-size:13.5px}
+  .ing-list{list-style:none;padding:0;margin:0}
+  .ing-list li{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed var(--line2);font-size:13.5px}
+  .ing-list li .iq{color:var(--accent);font-weight:700}
+  .close-x{position:absolute;top:14px;right:16px;font-size:22px;color:var(--sub);line-height:1}
+  .uses{display:inline-flex;gap:5px;flex-wrap:wrap;margin-top:4px}
+  .uses span{font-size:11px;background:var(--line2);border-radius:6px;padding:1px 7px}
+
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:11px 20px;border-radius:10px;font-size:13.5px;font-weight:600;opacity:0;transition:.25s;z-index:60;pointer-events:none}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .note{background:#FBF6EA;border:1px solid #EFE2C2;border-radius:10px;padding:11px 14px;font-size:12.5px;color:#6B5A33;margin:12px 0}
+  .balance{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .bbox{font-size:12px;font-weight:700;border-radius:8px;padding:4px 11px;border:1px solid var(--line)}
+
+  @media (max-width:560px){
+    .day{grid-template-columns:58px 1fr}
+    .title h1{font-size:22px}
+    select{font-size:12.5px}
+  }
+  @media print{
+    nav.tabs,.top-actions,.rfilter,.addrow,.qtybox button,.shop-item input{display:none!important}
+    .panel{display:none!important} #panel-shop{display:block!important}
+    body{background:#fff}
+  }
+  .foot{margin-top:40px;padding:18px 4px 8px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:4px;color:var(--sub);font-size:11.5px}
+  .foot b{color:var(--ink)}
+  .help-steps{counter-reset:step;list-style:none;padding:0;margin:0}
+  .help-steps li{position:relative;padding:10px 0 10px 38px;border-bottom:1px dashed var(--line2);font-size:13.5px}
+  .help-steps li::before{counter-increment:step;content:counter(step);position:absolute;left:0;top:9px;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center}
+  .help-steps li b{color:var(--ink)}
+  body{padding-bottom:env(safe-area-inset-bottom)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="title">
+      <h1>週間献立メーカー</h1>
+      <p>2人分 ／ お弁当 平日5日（作り置き・時短）＋ 夕食7日（ジャンル選択）</p>
+    </div>
+    <div class="top-actions">
+      <button class="btn primary" onclick="showHelp()">使い方</button>
+      <button class="btn" onclick="resetPlan()">献立をリセット</button>
+      <button class="btn" onclick="exportData()">書き出し</button>
+      <button class="btn" onclick="document.getElementById('importFile').click()">読み込み</button>
+      <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="plan">今週の献立</button>
+    <button class="tab" data-tab="inv">在庫</button>
+    <button class="tab" data-tab="shop">買い物リスト</button>
+    <button class="tab" data-tab="recipe">レシピ集</button>
+  </nav>
+
+  <!-- ===== PLAN ===== -->
+  <section class="panel active" id="panel-plan">
+    <div class="section-h">
+      <h2>夕食（7日）</h2>
+      <div class="top-actions">
+        <button class="btn primary sm" onclick="optimizeFromStock()">在庫でできる献立にする</button>
+        <button class="btn sm" onclick="recordCooked()">この献立を作った記録</button>
+      </div>
+    </div>
+    <div class="ctrl-row">
+      <span class="hint">重複回避：</span>
+      <button class="btn sm aw-btn" data-w="1" onclick="setAvoidWeeks(1)">1週間</button>
+      <button class="btn sm aw-btn" data-w="2" onclick="setAvoidWeeks(2)">2週間</button>
+      <span class="hint" id="historyInfo" style="margin-left:auto"></span>
+      <button class="iconbtn" onclick="clearHistory()">記録を消去</button>
+    </div>
+    <div class="balance" id="genreBalance"></div>
+    <div class="week" id="weekGrid" style="margin-top:10px"></div>
+
+    <div class="section-h">
+      <h2>日曜の作り置き</h2>
+      <span class="hint" id="tsukuTime"></span>
+    </div>
+    <div class="card" style="padding:14px 16px">
+      <div id="tsukuList"></div>
+    </div>
+
+    <div class="section-h">
+      <h2>お弁当（平日5日）</h2>
+      <span class="hint">前夜の夕食を取り分け＋作り置き副菜2品＋彩り。朝は卵焼きを1本だけ。</span>
+    </div>
+    <div class="card" style="padding:6px 16px 14px" id="bentoTable"></div>
+
+    <div class="note">
+      朝の手間は「卵焼き1本（卵2個・約5分）」だけ。<span style="font-weight:700">照り焼き・生姜焼き・角煮など「取り分け可」の夕食は2人分＋1人前を目安に多めに作り</span>、翌日のお弁当に回します（買い物リストの肉の量はその分を見込み済み）。
+    </div>
+    <div style="text-align:center;margin-top:18px">
+      <button class="btn primary" onclick="switchTab('shop')">買い物リストを見る →</button>
+    </div>
+  </section>
+
+  <!-- ===== INVENTORY ===== -->
+  <section class="panel" id="panel-inv">
+    <div class="section-h">
+      <h2>持っている食材</h2>
+      <span class="hint">ボタンをタップして「ある／なし」を切り替えるだけ。数量は気にしなくてOK。</span>
+    </div>
+    <div class="card" style="padding:16px">
+      <div class="qa-group"><div class="qa-label">野菜</div><div class="qa-btns" id="qaVeg"></div></div>
+      <div class="qa-group"><div class="qa-label">肉・魚・卵</div><div class="qa-btns" id="qaMeat"></div></div>
+      <div class="qa-group"><div class="qa-label">その他</div><div class="qa-btns" id="qaOther"></div></div>
+      <div class="addrow">
+        <input class="name" id="addName" placeholder="リストにない食材を追加（例：きゅうり）">
+        <button class="btn primary sm" onclick="addFree()">追加して「ある」にする</button>
+      </div>
+      <div id="haveExtra" style="margin-top:12px"></div>
+    </div>
+
+    <div class="note">日持ちする調味料は常備扱い。必要なら買い足す前提なので、買い物リストには出しません（下で編集できます）。</div>
+    <div class="section-h"><h2>常備の調味料</h2></div>
+    <div class="card" style="padding:14px 16px">
+      <div id="pantryList" style="display:flex;flex-wrap:wrap;gap:7px"></div>
+      <div class="addrow">
+        <input class="name" id="addPantry" placeholder="調味料を追加（例：オイスターソース）">
+        <button class="btn sm" onclick="addPantry()">追加</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== SHOPPING ===== -->
+  <section class="panel" id="panel-shop">
+    <div class="section-h">
+      <h2>買い物リスト</h2>
+      <div class="top-actions">
+        <button class="btn sm" onclick="window.print()">印刷</button>
+        <button class="btn primary sm" onclick="addCheckedToInv()">買った物を「ある」に</button>
+      </div>
+    </div>
+    <div id="buySummary"></div>
+    <div id="shopList"></div>
+    <div id="haveExcluded"></div>
+  </section>
+
+  <!-- ===== RECIPES ===== -->
+  <section class="panel" id="panel-recipe">
+    <div class="section-h"><h2>レシピ集</h2><span class="hint">タップで材料と作り方。♡で登録。</span></div>
+    <div class="rfilter" id="rFilter"></div>
+    <div class="rgrid" id="recipeGrid"></div>
+  </section>
+
+  <footer class="foot">
+    <span>週間献立メーカー <b>v1.0</b></span>
+    <span>データはこの端末のブラウザに自動保存されます。バックアップ・端末間の移動は「書き出し／読み込み」から。</span>
+  </footer>
+</div>
+
+<div class="modal-bg" id="modalBg" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modalBox"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   調味料（常備）— ここにある物は買い物リストに出ない
+============================================================ */
+let pantry = ["米","醤油","みりん","酒","砂糖","味噌","塩","こしょう","サラダ油","ごま油",
+"片栗粉","小麦粉","顆粒だし","めんつゆ","マヨネーズ","ケチャップ","コンソメ","ウェイパー(鶏がら)",
+"サルサソース","ウスターソース","ナンプラー","にんにく","しょうが","乾燥わかめ","白ごま",
+"ふりかけ・梅","パン粉","バター","豆板醤",
+"そうめん","パスタ","そば","うどん","鯖缶","ツナ缶","トマト缶"];
+
+/* ============================================================
+   食材マスタ：分類と単位（在庫・買い物の整合用）
+============================================================ */
+const ING = {
+ "鶏もも肉":{cat:"肉魚",unit:"g"}, "鶏むね肉":{cat:"肉魚",unit:"g"}, "鶏ひき肉":{cat:"肉魚",unit:"g"},
+ "豚こま切れ肉":{cat:"肉魚",unit:"g"}, "豚バラブロック":{cat:"肉魚",unit:"g"}, "豚バラ薄切り":{cat:"肉魚",unit:"g"},
+ "豚ロース":{cat:"肉魚",unit:"g"}, "牛こま切れ":{cat:"肉魚",unit:"g"},
+ "豚ひき肉":{cat:"肉魚",unit:"g"}, "合いびき肉":{cat:"肉魚",unit:"g"}, "鮭":{cat:"肉魚",unit:"切れ"},
+ "えび":{cat:"肉魚",unit:"g"}, "ウィンナー":{cat:"肉魚",unit:"本"},
+ "玉ねぎ":{cat:"野菜",unit:"個"}, "にんじん":{cat:"野菜",unit:"本"}, "じゃがいも":{cat:"野菜",unit:"個"},
+ "キャベツ":{cat:"野菜",unit:"玉"}, "ピーマン":{cat:"野菜",unit:"個"}, "小松菜":{cat:"野菜",unit:"束"},
+ "ブロッコリー":{cat:"野菜",unit:"株"}, "長ねぎ":{cat:"野菜",unit:"本"}, "ミニトマト":{cat:"野菜",unit:"パック"},
+ "レタス":{cat:"野菜",unit:"個"}, "しめじ":{cat:"野菜",unit:"パック"}, "たけのこ水煮":{cat:"野菜",unit:"g"},
+ "白菜":{cat:"野菜",unit:"玉"}, "大根":{cat:"野菜",unit:"本"}, "かぼちゃ":{cat:"野菜",unit:"個"}, "ほうれん草":{cat:"野菜",unit:"束"},
+ "豆腐":{cat:"豆腐卵",unit:"丁"}, "卵":{cat:"豆腐卵",unit:"個"}, "油揚げ":{cat:"豆腐卵",unit:"枚"},
+ "大豆水煮":{cat:"豆腐卵",unit:"g"},
+ "乾燥ひじき":{cat:"乾物",unit:"g"}, "トマト缶":{cat:"乾物",unit:"缶"}, "ミックスビーンズ":{cat:"乾物",unit:"g"},
+ "鯖缶":{cat:"乾物",unit:"缶"}, "ツナ缶":{cat:"乾物",unit:"缶"},
+ "ピザ用チーズ":{cat:"乾物",unit:"g"}, "カレールー":{cat:"乾物",unit:"箱"},
+ "焼きそば麺":{cat:"麺",unit:"玉"}, "中華麺":{cat:"麺",unit:"玉"}, "うどん":{cat:"麺",unit:"玉"}, "パスタ":{cat:"麺",unit:"g"}, "そうめん":{cat:"麺",unit:"束"}
+};
+const CAT_ORDER=["肉魚","野菜","豆腐卵","乾物","麺","調味料"];
+const CAT_LABEL={肉魚:"肉・魚",野菜:"野菜",豆腐卵:"豆腐・卵・大豆",乾物:"乾物・その他",麺:"麺・主食",調味料:"調味料"};
+
+/* ============================================================
+   レシピDB
+   kind: dinner / tsukurioki / bento
+   genre(夕食のみ): 和 中 洋 麺
+============================================================ */
+const RECIPES = [
+ /* ---- 和食 ---- */
+ {id:"d_sake",name:"鮭の塩焼き定食",kind:"dinner",genre:"和",time:10,pressure:false,tags:["時短","取り分け可"],
+  ing:[["鮭",2,"切れ"]],
+  steps:["鮭に塩をふり10〜15分おき、出た水分を拭く。","グリルかフライパンで両面こんがり焼く。","ごはん・作り置き副菜・味噌汁を添える。"]},
+ {id:"d_shoga",name:"豚の生姜焼き",kind:"dinner",genre:"和",time:12,pressure:false,tags:["時短","取り分け可"],
+  ing:[["豚ロース",300,"g"],["玉ねぎ",1,"個"],["キャベツ",0.25,"玉"]],
+  steps:["豚ロース薄切りと薄切り玉ねぎを油で炒める。","醤油・酒・みりん各大さじ2＋おろししょうがを加え絡める。","千切りキャベツを添える。多めに作り翌日の弁当へ。"]},
+ {id:"d_teri",name:"鶏の照り焼き",kind:"dinner",genre:"和",time:15,pressure:false,tags:["取り分け可"],
+  ing:[["鶏もも肉",550,"g"]],
+  steps:["鶏もも肉を皮目から焼き、余分な脂を拭く。","醤油・みりん・酒・砂糖各大さじ2を加え、煮詰めて絡める。","ブロッコリーを添える。1人前ほど多めに作り弁当へ。"]},
+ {id:"d_kakuni",name:"豚の角煮（圧力鍋）",kind:"dinner",genre:"和",time:35,pressure:true,tags:["圧力鍋","作り置き向き"],
+  ing:[["豚バラブロック",450,"g"],["長ねぎ",1,"本"]],
+  steps:["豚バラを4cm角に切り表面を焼く。","圧力鍋に肉・ねぎ青い部分・しょうが・水・酒。加圧15分。","醤油みりん砂糖で味付けし煮詰める。半量は弁当・ラーメンへ。"]},
+ {id:"d_nikujaga",name:"肉じゃが（圧力鍋）",kind:"dinner",genre:"和",time:25,pressure:true,tags:["圧力鍋"],
+  ing:[["牛こま切れ",200,"g"],["じゃがいも",3,"個"],["にんじん",1,"本"],["玉ねぎ",1,"個"]],
+  steps:["具材を炒め、だし・醤油・みりん・砂糖を入れる。","圧力鍋で加圧5分→自然放置。","味を含ませて完成（関西風の牛肉じゃが）。"]},
+ {id:"d_soboro",name:"そぼろと炒り卵の2色丼",kind:"dinner",genre:"和",time:6,pressure:false,tags:["超時短","作り置き活用"],
+  ing:[["卵",2,"個"]],
+  steps:["作り置きの鶏そぼろを温める。","卵2個で甘めの炒り卵を作る。","ごはんに2色をのせ、作り置きの小松菜を添える。"]},
+
+ /* ---- 中華（ウェイパー活用） ---- */
+ {id:"d_mabo",name:"麻婆豆腐",kind:"dinner",genre:"中",time:12,pressure:false,tags:["時短","ウェイパー"],
+  ing:[["合いびき肉",150,"g"],["豆腐",1,"丁"],["長ねぎ",0.5,"本"]],
+  steps:["ひき肉・豆板醤・にんにくしょうがを炒める。","水＋ウェイパー小さじ1＋醤油で煮て、角切り豆腐を加える。","水溶き片栗粉でとろみ、ねぎとごま油で仕上げ。"]},
+ {id:"d_chinjao",name:"青椒肉絲",kind:"dinner",genre:"中",time:12,pressure:false,tags:["時短","ウェイパー"],
+  ing:[["牛こま切れ",200,"g"],["ピーマン",4,"個"],["たけのこ水煮",120,"g"]],
+  steps:["細切りの牛肉に下味（醤油・酒・片栗粉）。","ピーマン・たけのこと強火で炒める。","ウェイパー・オイスター・醤油・砂糖で味付け。"]},
+ {id:"d_hoiko",name:"回鍋肉",kind:"dinner",genre:"中",time:12,pressure:false,tags:["時短","ウェイパー"],
+  ing:[["豚バラ薄切り",200,"g"],["キャベツ",0.25,"玉"],["ピーマン",2,"個"]],
+  steps:["豚バラを炒め、キャベツ・ピーマンを加える。","味噌・砂糖・醤油・ウェイパー・豆板醤で炒め合わせる。","強火でさっと仕上げる。"]},
+ {id:"d_ebichili",name:"えびチリ",kind:"dinner",genre:"中",time:15,pressure:false,tags:["ウェイパー"],
+  ing:[["えび",250,"g"],["長ねぎ",0.5,"本"]],
+  steps:["えびに塩・酒・片栗粉をまぶす。","ねぎにんにくしょうがを炒め、ケチャップ・ウェイパー・豆板醤・砂糖・水。","えびを加え、水溶き片栗粉でとろみ。"]},
+ {id:"d_chuka_soup_set",name:"鶏むねの中華蒸し＋スープ",kind:"dinner",genre:"中",time:18,pressure:false,tags:["ヘルシー","ウェイパー"],
+  ing:[["鶏むね肉",300,"g"],["長ねぎ",0.5,"本"]],
+  steps:["鶏むねに塩・酒をふりレンジ蒸し（裂いてねぎだれ）。","ねぎ・ごま油・醤油・酢・ウェイパー少々でたれ。","卵とねぎのウェイパースープを添える。"]},
+
+ /* ---- 洋食（サルサ活用） ---- */
+ {id:"d_taco",name:"タコライス",kind:"dinner",genre:"洋",time:12,pressure:false,tags:["時短","サルサ"],
+  ing:[["合いびき肉",250,"g"],["レタス",0.5,"個"],["ピザ用チーズ",60,"g"],["トマト缶",0,"缶"]],
+  steps:["ひき肉をケチャップ・ウスター・カレー粉で炒める。","ごはんにのせ、レタス・チーズ・サルサソースをトッピング。","お好みで温泉卵を添える。"]},
+ {id:"d_tomato_chk",name:"チキンのトマト煮",kind:"dinner",genre:"洋",time:25,pressure:true,tags:["圧力鍋","取り分け可"],
+  ing:[["鶏もも肉",500,"g"],["トマト缶",1,"缶"],["玉ねぎ",1,"個"],["しめじ",1,"パック"]],
+  steps:["鶏ともも肉に焼き色、玉ねぎを炒める。","トマト缶・コンソメ・にんにくで圧力鍋 加圧8分。","塩こしょうで調える。パンやごはんに。"]},
+ {id:"d_hamburg",name:"ハンバーグ",kind:"dinner",genre:"洋",time:22,pressure:false,tags:["取り分け可"],
+  ing:[["合いびき肉",300,"g"],["玉ねぎ",1,"個"],["卵",1,"個"]],
+  steps:["炒め玉ねぎ・ひき肉・卵・パン粉・塩こしょうを練る。","成形して両面焼き、蒸し焼きにする。","ケチャップ＋ウスター＋赤ワインでソース。"]},
+ {id:"d_muniere",name:"鮭のムニエル",kind:"dinner",genre:"洋",time:12,pressure:false,tags:["時短"],
+  ing:[["鮭",2,"切れ"]],
+  steps:["鮭に塩こしょう・小麦粉を薄くまぶす。","バターで両面こんがり焼く。","レモン・ブロッコリーを添える。"]},
+ {id:"d_chili",name:"チリコンカン",kind:"dinner",genre:"洋",time:20,pressure:false,tags:["サルサ","作り置き向き"],
+  ing:[["合いびき肉",250,"g"],["ミックスビーンズ",150,"g"],["トマト缶",1,"缶"],["玉ねぎ",1,"個"]],
+  steps:["玉ねぎ・ひき肉を炒める。","トマト缶・豆・サルサソース・コンソメ・チリ/カレー粉で煮込む。","ごはんやパンに。多めに作り翌日も。"]},
+
+ /* ---- 麺類 ---- */
+ {id:"d_yakisoba",name:"焼きそば",kind:"dinner",genre:"麺",time:12,pressure:false,tags:["超時短"],
+  ing:[["焼きそば麺",2,"玉"],["豚こま切れ肉",150,"g"],["キャベツ",0.25,"玉"],["にんじん",0.3,"本"]],
+  steps:["豚・野菜を炒める。","麺をほぐして加え、ソースで味付け。","青のり・紅しょうがを添える。"]},
+ {id:"d_shio_ramen",name:"塩ラーメン（ウェイパー）",kind:"dinner",genre:"麺",time:10,pressure:false,tags:["超時短","ウェイパー","作り置き活用"],
+  ing:[["中華麺",2,"玉"],["長ねぎ",0.5,"本"]],
+  steps:["湯にウェイパー・塩・ごま油でスープを作る。","麺を茹でて器へ、スープを注ぐ。","作り置きの味玉・角煮・ねぎをのせる。"]},
+ {id:"d_napolitan",name:"ナポリタン",kind:"dinner",genre:"麺",time:15,pressure:false,tags:["時短"],
+  ing:[["パスタ",200,"g"],["ウィンナー",4,"本"],["ピーマン",2,"個"],["玉ねぎ",0.5,"個"]],
+  steps:["パスタを茹でる。","ウィンナー・玉ねぎ・ピーマンを炒める。","ケチャップ・バター・コンソメと茹で麺を絡める。"]},
+ {id:"d_tantan",name:"担々麺（ウェイパー）",kind:"dinner",genre:"麺",time:15,pressure:false,tags:["ウェイパー"],
+  ing:[["中華麺",2,"玉"],["鶏ひき肉",120,"g"],["長ねぎ",0.5,"本"]],
+  steps:["ひき肉を甜麺醤/味噌・醤油で炒め肉味噌に。","ウェイパー・すりごま・豆乳or牛乳・ラー油でスープ。","茹で麺にスープと肉味噌、ねぎ。"]},
+ {id:"d_nikuudon",name:"肉うどん",kind:"dinner",genre:"麺",time:10,pressure:false,tags:["超時短"],
+  ing:[["うどん",2,"玉"],["豚こま切れ肉",150,"g"],["長ねぎ",0.5,"本"]],
+  steps:["豚こまを醤油・砂糖でさっと煮る。","めんつゆで温かいつゆを作る。","茹でうどんに豚・ねぎをのせる。"]},
+ {id:"d_saba_pasta",name:"鯖缶のトマトパスタ",kind:"dinner",genre:"麺",time:15,pressure:false,tags:["時短","在庫で作れる"],
+  ing:[["鯖缶",1,"缶"],["トマト缶",1,"缶"],["パスタ",200,"g"],["玉ねぎ",0.5,"個"]],
+  steps:["にんにく・薄切り玉ねぎを炒める。","鯖缶（汁ごと）とトマト缶を加え、コンソメ・塩こしょうで煮詰める。","茹でたパスタを絡める。常備品中心でほぼ買い物いらず。"]},
+ {id:"d_tuna_pasta",name:"ツナと玉ねぎの和風パスタ",kind:"dinner",genre:"麺",time:12,pressure:false,tags:["超時短","在庫で作れる"],
+  ing:[["ツナ缶",1,"缶"],["パスタ",200,"g"],["玉ねぎ",0.5,"個"]],
+  steps:["薄切り玉ねぎとツナ缶を炒める。","めんつゆ・バター・醤油で味付け。","茹でたパスタと和え、刻みのり・白ごまを散らす。"]},
+
+ /* ---- 追加メニュー（お持ちの食材中心） ---- */
+ {id:"d_karaage",name:"鶏の唐揚げ",kind:"dinner",genre:"和",time:20,pressure:false,tags:["取り分け可"],
+  ing:[["鶏もも肉",500,"g"]],
+  steps:["鶏もも肉を醤油・酒・しょうが・にんにくで下味。","片栗粉をまぶして揚げる。","多めに作り翌日の弁当へ。"]},
+ {id:"d_oyako",name:"親子丼",kind:"dinner",genre:"和",time:12,pressure:false,tags:["時短"],
+  ing:[["鶏もも肉",300,"g"],["玉ねぎ",1,"個"],["卵",3,"個"]],
+  steps:["鶏と薄切り玉ねぎをめんつゆ＋だしで煮る。","溶き卵を回し入れ半熟に。","ごはんにのせる。"]},
+ {id:"d_gyudon",name:"牛丼",kind:"dinner",genre:"和",time:12,pressure:false,tags:["時短","取り分け可"],
+  ing:[["牛こま切れ",300,"g"],["玉ねぎ",1,"個"]],
+  steps:["薄切り玉ねぎを煮て、牛肉を加える。","醤油・砂糖・みりん・酒・だしで煮る。","ごはんにのせ紅しょうが。"]},
+ {id:"d_buta_daikon",name:"豚バラ大根（圧力鍋）",kind:"dinner",genre:"和",time:25,pressure:true,tags:["圧力鍋"],
+  ing:[["豚バラブロック",300,"g"],["大根",0.5,"本"]],
+  steps:["豚バラと大根を焼き付ける。","だし・醤油・みりん・砂糖で圧力鍋 加圧10分。","煮含めて完成。"]},
+ {id:"d_chanchan",name:"鮭のちゃんちゃん焼き",kind:"dinner",genre:"和",time:15,pressure:false,tags:["野菜たっぷり"],
+  ing:[["鮭",2,"切れ"],["キャベツ",0.25,"玉"],["玉ねぎ",0.5,"個"]],
+  steps:["鮭と野菜をフライパンに並べる。","味噌・みりん・砂糖・酒のたれをかけ蒸し焼き。","バターを落として仕上げる。"]},
+ {id:"d_happosai",name:"八宝菜",kind:"dinner",genre:"中",time:15,pressure:false,tags:["野菜たっぷり","ウェイパー"],
+  ing:[["豚ロース",150,"g"],["白菜",0.25,"玉"],["にんじん",0.5,"本"]],
+  steps:["豚・白菜・にんじん・しめじを炒める。","ウェイパー・醤油・酒・砂糖で味付け。","水溶き片栗粉でとろみ。"]},
+ {id:"d_gyu_pepper",name:"牛肉とピーマンのオイスター炒め",kind:"dinner",genre:"中",time:12,pressure:false,tags:["時短","ウェイパー"],
+  ing:[["牛こま切れ",250,"g"],["ピーマン",4,"個"]],
+  steps:["牛肉に下味。","ピーマンと強火で炒める。","オイスター・ウェイパー・醤油・砂糖で絡める。"]},
+ {id:"d_torichili",name:"鶏の甘酢あん",kind:"dinner",genre:"中",time:18,pressure:false,tags:["ウェイパー"],
+  ing:[["鶏もも肉",400,"g"],["玉ねぎ",0.5,"個"],["ピーマン",2,"個"]],
+  steps:["一口大の鶏に片栗粉をまぶし焼く。","酢・ケチャップ・砂糖・醤油・ウェイパーのあんを作る。","野菜と鶏を絡める。"]},
+ {id:"d_pork_sote",name:"ポークソテー",kind:"dinner",genre:"洋",time:12,pressure:false,tags:["時短","取り分け可"],
+  ing:[["豚ロース",2,"枚"],["玉ねぎ",0.5,"個"]],
+  steps:["豚ロースに塩こしょう・小麦粉。","両面焼いて取り出す。","玉ねぎを炒め、醤油・バター・ウスターでソース。"]},
+ {id:"d_meatsauce",name:"ミートソースパスタ",kind:"dinner",genre:"洋",time:20,pressure:false,tags:["在庫で作れる"],
+  ing:[["合いびき肉",250,"g"],["トマト缶",1,"缶"],["パスタ",200,"g"],["玉ねぎ",1,"個"]],
+  steps:["玉ねぎ・ひき肉を炒める。","トマト缶・ケチャップ・ウスター・コンソメで煮込む。","茹でたパスタにかける。"]},
+ {id:"d_omurice",name:"オムライス",kind:"dinner",genre:"洋",time:18,pressure:false,tags:[],
+  ing:[["鶏もも肉",200,"g"],["玉ねぎ",0.5,"個"],["卵",4,"個"]],
+  steps:["鶏・玉ねぎとごはんをケチャップで炒める。","卵で包む（またはのせる）。","ケチャップを添える。"]},
+ {id:"d_rollcabbage",name:"ロールキャベツ（圧力鍋）",kind:"dinner",genre:"洋",time:30,pressure:true,tags:["圧力鍋"],
+  ing:[["合いびき肉",250,"g"],["キャベツ",0.5,"玉"],["玉ねぎ",0.5,"個"],["トマト缶",1,"缶"]],
+  steps:["肉だねを作りキャベツで巻く。","トマト缶・コンソメで圧力鍋 加圧8分。","塩こしょうで調える。"]},
+ {id:"d_yakiudon",name:"焼きうどん",kind:"dinner",genre:"麺",time:12,pressure:false,tags:["超時短"],
+  ing:[["うどん",2,"玉"],["豚ロース",150,"g"],["キャベツ",0.25,"玉"]],
+  steps:["豚・キャベツ・にんじんを炒める。","うどんを加え、醤油・ウスター・だしで味付け。","かつお節を散らす。"]},
+ {id:"d_saba_somen",name:"鯖缶ぶっかけそうめん",kind:"dinner",genre:"麺",time:8,pressure:false,tags:["超時短","在庫で作れる"],
+  ing:[["鯖缶",1,"缶"],["そうめん",2,"束"],["長ねぎ",0.3,"本"]],
+  steps:["そうめんを茹でて冷やす。","めんつゆ・鯖缶・薬味ねぎ・しょうがをのせる。","ごま油を少し垂らす。常備品中心。"]},
+ {id:"d_tuna_peperon",name:"ツナのペペロンチーノ",kind:"dinner",genre:"麺",time:12,pressure:false,tags:["在庫で作れる"],
+  ing:[["ツナ缶",1,"缶"],["パスタ",200,"g"]],
+  steps:["にんにく・唐辛子をオリーブ油で炒める。","ツナ・茹で汁・コンソメでソース。","茹でたパスタを和える。"]},
+
+ /* ---- 作り置き ---- */
+ {id:"t_soboro",name:"鶏そぼろ",kind:"tsukurioki",time:15,keep:"冷蔵4日／冷凍可",tags:["弁当","丼"],
+  ing:[["鶏ひき肉",300,"g"]],
+  steps:["鶏ひき肉を醤油・みりん・砂糖・酒各大さじ2＋しょうがで煎り煮。","汁気がとぶまで炒る。"]},
+ {id:"t_kinpira",name:"にんじんのきんぴら",kind:"tsukurioki",time:10,keep:"冷蔵5日",tags:["弁当","副菜"],
+  ing:[["にんじん",2,"本"]],
+  steps:["細切りにんじんをごま油で炒める。","醤油・みりん・砂糖で味付けし、白ごま。"]},
+ {id:"t_komatsuna",name:"小松菜の煮浸し",kind:"tsukurioki",time:10,keep:"冷蔵3日",tags:["弁当","副菜"],
+  ing:[["小松菜",1,"束"]],
+  steps:["小松菜をさっと茹でる。","だし・醤油・みりんに浸す。"]},
+ {id:"t_ajitama",name:"味玉",kind:"tsukurioki",time:12,keep:"冷蔵4日",tags:["弁当","トッピング"],
+  ing:[["卵",6,"個"]],
+  steps:["卵を7分茹でて冷水で剥く。","めんつゆ＋水に半日漬ける。"]},
+ {id:"t_hijiki",name:"ひじきの煮物",kind:"tsukurioki",time:15,keep:"冷蔵5日／冷凍可",tags:["弁当","副菜","栄養"],
+  ing:[["乾燥ひじき",20,"g"],["にんじん",1,"本"],["大豆水煮",100,"g"],["油揚げ",1,"枚"]],
+  steps:["戻したひじき・にんじん・大豆・油揚げを炒める。","だし・醤油・みりん・砂糖で煮含める。"]},
+ {id:"t_potato",name:"ポテトサラダ",kind:"tsukurioki",time:15,keep:"冷蔵3日",tags:["弁当","副菜"],
+  ing:[["じゃがいも",3,"個"]],
+  steps:["茹でて潰したじゃがいもに、薄切り玉ねぎ・にんじん。","マヨ・塩こしょう・酢少々で和える。"]},
+ {id:"t_broccoli",name:"ブロッコリーの塩ゆで",kind:"tsukurioki",time:5,keep:"冷蔵3日",tags:["弁当","彩り"],
+  ing:[["ブロッコリー",1,"株"]],
+  steps:["小房に分けて塩茹で2分。","ザルにあげて冷ます。"]},
+ {id:"t_kabocha",name:"かぼちゃの煮物",kind:"tsukurioki",time:15,keep:"冷蔵4日",tags:["弁当","副菜"],
+  ing:[["かぼちゃ",0.25,"個"]],
+  steps:["一口大のかぼちゃを並べる。","だし・醤油・みりん・砂糖で煮含める。"]},
+ {id:"t_horenso",name:"ほうれん草のおひたし",kind:"tsukurioki",time:8,keep:"冷蔵3日",tags:["弁当","副菜"],
+  ing:[["ほうれん草",1,"束"]],
+  steps:["ほうれん草を茹でて水にとり絞る。","だし・醤油に浸し、かつお節をかける。"]},
+
+ /* ---- 弁当の彩り・朝食材（買い物用の固定枠） ---- */
+ {id:"b_extra",name:"お弁当の彩り・朝食材",kind:"bento",time:0,tags:["弁当用"],
+  ing:[["ミニトマト",1,"パック"],["卵",4,"個"]],
+  steps:["ミニトマトは洗って詰めるだけ。","朝の卵焼きは卵2個で1本（2日分目安）。"]},
+];
+
+const RBY = {}; RECIPES.forEach(r=>RBY[r.id]=r);
+
+/* ============================================================
+   既定の献立（読み込み時の初期プラン）
+============================================================ */
+const DAYS = ["月","火","水","木","金","土","日"];
+const DEFAULT_DINNERS = {
+ "月":"d_sake","火":"d_shoga","水":"d_teri","木":"d_mabo",
+ "金":"d_soboro","土":"d_tomato_chk","日":"d_kakuni"
+};
+const DEFAULT_TSUKU = ["t_soboro","t_kinpira","t_komatsuna","t_ajitama","t_hijiki","t_potato","t_broccoli"];
+
+/* 弁当テンプレ（曜日→ 主菜の出どころ, 副菜2, 彩り） */
+const BENTO = {
+ "月":{main:"鮭の塩焼き（取り分け）",sides:["きんぴら","味玉"],color:"ブロッコリー"},
+ "火":{main:"角煮（取り分け）",sides:["ポテトサラダ","ひじき"],color:"ミニトマト"},
+ "水":{main:"生姜焼き（前夜取り分け）",sides:["小松菜","きんぴら"],color:"ミニトマト"},
+ "木":{main:"鶏照り焼き（前夜取り分け）",sides:["味玉","ひじき"],color:"ブロッコリー"},
+ "金":{main:"そぼろ＆炒り卵 2色",sides:["小松菜"],color:"ミニトマト"},
+};
+
+/* ============================================================
+   クイック追加リスト（よく買う食材）＋ 同義語マップ
+============================================================ */
+const QUICK = {
+  veg:["ミニトマト","ほうれん草","小松菜","かぼちゃ","ねぎ","白菜","キャベツ","レタス",
+       "じゃがいも","にんじん","大根","玉ねぎ","ピーマン","ブロッコリー","しめじ"],
+  meat:["鶏もも","豚ロース","豚バラブロック","牛細切れ","ミンチ","鶏ミンチ","豚こま","鮭","えび","卵","豆腐","油揚げ"],
+  other:["乾燥ひじき","大豆水煮","たけのこ水煮","ピザ用チーズ","中華麺","焼きそば麺"]
+};
+/* 「ある」とみなす同義語：献立側の食材名 → これらが「ある」に入っていれば在庫扱い
+   ・「ミンチ」＝牛豚の合いびき  ・「鶏ミンチ」＝鶏ひき肉 */
+const STOCK_SYN = {
+  "鶏もも肉":["鶏もも","鶏もも肉"],
+  "鶏むね肉":["鶏むね","鶏むね肉"],
+  "長ねぎ":["ねぎ","長ねぎ","青ねぎ"],
+  "豚ロース":["豚ロース","豚ロース肉","豚ロース薄切り"],
+  "豚こま切れ肉":["豚こま","豚こま切れ肉","豚こま切れ","豚ロース"],
+  "牛こま切れ":["牛細切れ","牛こま切れ","牛こま","牛切り落とし"],
+  "合いびき肉":["ミンチ","合いびき肉","合挽き","あいびき"],
+  "鶏ひき肉":["鶏ミンチ","鶏ひき肉","鶏ミンチ肉"],
+  "豚ひき肉":["豚ミンチ","豚ひき肉","ミンチ"],
+  "豚バラ薄切り":["豚バラブロック","豚バラ薄切り","豚バラ"],
+  "豚バラブロック":["豚バラブロック","三枚肉"]
+};
+
+/* ============================================================
+   状態
+============================================================ */
+let state = {
+  dinners: {...DEFAULT_DINNERS},
+  tsuku: [...DEFAULT_TSUKU],
+  have: [],                  // 「ある」食材名のリスト（ざっくり）
+  shopChecked: {},           // name -> bool
+  fav: [],                   // お気に入りレシピid
+  history: [],               // [{date:"YYYY-MM-DD", dinners:[id,...]}]
+  avoidWeeks: 2              // 直近何週間の重複を避けるか（1 or 2）
+};
+
+/* 永続化（対応ブラウザのみ。失敗しても無視） */
+function save(){ try{ localStorage.setItem("mealPlanV3", JSON.stringify({state,pantry})); }catch(e){} }
+function load(){
+  try{
+    const d=JSON.parse(localStorage.getItem("mealPlanV3"));
+    if(d&&d.state){
+      state=d.state;
+      if(!Array.isArray(state.have))state.have=[];
+      if(!Array.isArray(state.fav))state.fav=[];
+      if(!Array.isArray(state.history))state.history=[];
+      if(!state.avoidWeeks)state.avoidWeeks=2;
+      if(d.pantry)pantry=d.pantry;
+      return true;
+    }
+  }catch(e){}
+  return false;
+}
+
+/* 献立側の食材名が「ある」か判定（同義語を考慮） */
+function isStocked(name){
+  const syns = STOCK_SYN[name] || [name];
+  return syns.some(s=>state.have.includes(s));
+}
+
+/* お気に入り */
+function isFav(id){ return state.fav.includes(id); }
+function toggleFav(id){
+  if(isFav(id)) state.fav=state.fav.filter(x=>x!==id);
+  else state.fav.push(id);
+  save(); renderWeek(); renderRecipes(currentFilter);
+}
+
+/* 直近に作った夕食のidセット（回避期間内） */
+function recentDishIds(){
+  const cutoff = Date.now() - state.avoidWeeks*7*24*60*60*1000;
+  const set=new Set();
+  state.history.forEach(h=>{
+    if(new Date(h.date).getTime() >= cutoff){ (h.dinners||[]).forEach(id=>set.add(id)); }
+  });
+  return set;
+}
+/* この献立を「作った」と記録 */
+function recordCooked(){
+  const today=new Date().toISOString().slice(0,10);
+  const dinners=DAYS.map(d=>state.dinners[d]);
+  state.history=state.history.filter(h=>h.date!==today); // 同日は上書き
+  state.history.push({date:today,dinners});
+  // 古い記録（60日超）は整理
+  const keep=Date.now()-60*24*60*60*1000;
+  state.history=state.history.filter(h=>new Date(h.date).getTime()>=keep);
+  save(); renderWeek(); renderHistoryInfo();
+  toast("今週の献立を作った記録に追加しました");
+}
+function setAvoidWeeks(n){ state.avoidWeeks=n; save(); renderWeek(); renderHistoryInfo(); }
+function clearHistory(){
+  if(!confirm("作った記録をすべて消去しますか？"))return;
+  state.history=[]; save(); renderWeek(); renderHistoryInfo(); toast("記録を消去しました");
+}
+function renderHistoryInfo(){
+  const el=document.getElementById("historyInfo"); if(!el)return;
+  const recent=recentDishIds();
+  el.innerHTML=`記録 ${state.history.length}週分 ／ 直近${state.avoidWeeks}週間に作った${recent.size}品を回避中`;
+  document.querySelectorAll(".aw-btn").forEach(b=>b.classList.toggle("on", Number(b.dataset.w)===state.avoidWeeks));
+}
+
+/* ============================================================
+   描画
+============================================================ */
+function genreOf(id){ return RBY[id]?RBY[id].genre:""; }
+
+function renderBalance(){
+  const counts={和:0,中:0,洋:0,麺:0};
+  DAYS.forEach(d=>{ const g=genreOf(state.dinners[d]); if(counts[g]!==undefined)counts[g]++; });
+  const box=document.getElementById("genreBalance");
+  box.innerHTML = Object.entries(counts).map(([g,n])=>
+    `<span class="bbox" style="border-color:var(--${g==='和'?'wa':g==='中'?'chu':g==='洋'?'yo':'men'});color:var(--${g==='和'?'wa':g==='中'?'chu':g==='洋'?'yo':'men'})">${g} ${n}日</span>`
+  ).join("");
+}
+
+function dinnerOptions(genre){
+  return RECIPES.filter(r=>r.kind==="dinner" && (genre==="全"||r.genre===genre));
+}
+
+/* この料理で「買い足しが必要な食材」の数（常備・在庫を除く） */
+function missingItems(r){
+  if(!r) return [];
+  return r.ing.filter(([n])=> !pantry.includes(n) && !isStocked(n)).map(([n])=>n);
+}
+
+function renderWeek(){
+  const grid=document.getElementById("weekGrid"); grid.innerHTML="";
+  const recent=recentDishIds();
+  DAYS.forEach(d=>{
+    const isWe = (d==="土"||d==="日");
+    const id=state.dinners[d]; const r=RBY[id];
+    const g=r?r.genre:"和";
+    const miss=missingItems(r);
+    const badge = miss.length===0
+      ? `<span class="ok-badge">在庫でOK</span>`
+      : `<span class="buy-badge">買い足し ${miss.length}：${miss.join("・")}</span>`;
+    const recentTag = recent.has(id)?`<span class="recent-tag">最近作った</span>`:"";
+    const heart = `<button class="heart${isFav(id)?" on":""}" title="お気に入り" onclick="toggleFav('${id}')">${isFav(id)?"♥":"♡"}</button>`;
+    const sel=document.createElement("div");
+    sel.className="day"+(isWe?" weekend":"");
+    const opts=dinnerOptions(g).map(x=>`<option value="${x.id}" ${x.id===id?"selected":""}>${isFav(x.id)?"♥ ":""}${x.name}</option>`).join("");
+    sel.innerHTML=`
+      <div class="dname"><span class="wd">${d}</span><span class="lbl">${isWe?"休日":"夕食"}</span></div>
+      <div class="dbody">
+        <div class="dinner-row">
+          <select class="genre" onchange="changeGenre('${d}',this.value)">
+            ${["和","中","洋","麺"].map(x=>`<option value="${x}" ${x===g?"selected":""}>${x}食${x==="麺"?"類":""}</option>`).join("")}
+          </select>
+          <select onchange="changeDish('${d}',this.value)">${opts}</select>
+          <button class="btn sm ghost" onclick="omakase('${d}')">おまかせ</button>
+        </div>
+        <div class="dinner-row">
+          ${heart}
+          <span class="gchip g-${g}">${g}</span>
+          <span class="dish-name">${r?r.name:""}</span>
+          <span class="dish-meta">約${r?r.time:0}分${r&&r.pressure?" ・圧力鍋":""}</span>
+          ${recentTag}
+          <button class="btn sm ghost" onclick="openRecipe('${id}')" style="margin-left:auto">作り方</button>
+        </div>
+        <div class="dinner-row">${badge}</div>
+      </div>`;
+    grid.appendChild(sel);
+  });
+  renderBalance();
+}
+
+/* 在庫でできる献立に組み替える（直近回避＋お気に入り優先＋買い足し少なめ） */
+function optimizeFromStock(){
+  const dinners=RECIPES.filter(r=>r.kind==="dinner");
+  const recent=recentDishIds();
+  function score(r){ return {
+    miss: missingItems(r).length,
+    recent: recent.has(r.id)?1:0,
+    fav: isFav(r.id)?0:1,   // お気に入りを前に（小さいほど優先）
+    rnd: Math.random()
+  };}
+  const scored=dinners.map(r=>({r,s:score(r)}))
+    .sort((a,b)=> a.s.recent-b.s.recent || a.s.miss-b.s.miss || a.s.fav-b.s.fav || a.s.rnd-b.s.rnd);
+  const chosen=[]; const genreCount={};
+  for(const sc of scored){
+    if(chosen.length>=7) break;
+    const gc=genreCount[sc.r.genre]||0;
+    if(gc>=3) continue;                 // 同ジャンル最大3
+    chosen.push(sc.r); genreCount[sc.r.genre]=gc+1;
+  }
+  for(const sc of scored){ if(chosen.length>=7)break; if(!chosen.includes(sc.r))chosen.push(sc.r); }
+  chosen.sort((a,b)=> (a.pressure?1:0)-(b.pressure?1:0));  // 圧力鍋ものは後半（土日）へ
+  DAYS.forEach((d,i)=> state.dinners[d]=chosen[i].id);
+  save(); renderWeek(); renderShop(); switchTab("plan");
+  const {buy}=computeShopping();
+  toast(`組み替えました（買うもの ${buy.length}点・直近${state.avoidWeeks}週は回避）`);
+}
+
+function renderTsuku(){
+  const box=document.getElementById("tsukuList"); box.innerHTML="";
+  let total=0; const missSet=new Set();
+  RECIPES.filter(r=>r.kind==="tsukurioki").forEach(r=>{
+    const on=state.tsuku.includes(r.id); if(on)total+=r.time;
+    const miss=missingItems(r);
+    if(on) miss.forEach(n=>missSet.add(n));
+    const badge = miss.length===0
+      ? `<span class="ok-badge">在庫でOK</span>`
+      : `<span class="buy-badge">買い足し ${miss.length}：${miss.join("・")}</span>`;
+    const row=document.createElement("label");
+    row.style.cssText="display:flex;align-items:flex-start;gap:10px;padding:9px 2px;border-bottom:1px solid var(--line2);cursor:pointer";
+    row.innerHTML=`
+      <input type="checkbox" ${on?"checked":""} style="width:17px;height:17px;margin-top:2px;accent-color:var(--accent)" onchange="toggleTsuku('${r.id}',this.checked)">
+      <div style="flex:1;display:flex;flex-direction:column;gap:4px">
+        <span style="font-weight:700">${r.name} <span style="color:var(--sub);font-size:12px;font-weight:500">約${r.time}分・${r.keep}</span></span>
+        ${badge}
+      </div>
+      <button class="btn sm ghost" onclick="event.preventDefault();openRecipe('${r.id}')">作り方</button>`;
+    box.appendChild(row);
+  });
+  document.getElementById("tsukuTime").textContent=`選択中 ${state.tsuku.length}品・約${total}分・買い足し ${missSet.size}点`;
+}
+
+function renderBento(){
+  const box=document.getElementById("bentoTable"); box.innerHTML="";
+  ["月","火","水","木","金"].forEach(d=>{
+    const b=BENTO[d];
+    const row=document.createElement("div");
+    row.style.cssText="display:grid;grid-template-columns:40px 1fr;gap:10px;padding:10px 0;border-bottom:1px solid var(--line2);align-items:center";
+    row.innerHTML=`
+      <div style="font-weight:800;font-size:15px;text-align:center">${d}</div>
+      <div class="bento-line">
+        <b>主菜</b> ${b.main}
+        <span style="margin:0 4px">／</span>
+        <b>副菜</b> <span class="tray">${b.sides.map(s=>`<span>${s}</span>`).join("")}</span>
+        <span style="margin:0 4px">／</span>
+        <b>彩り</b> <span class="tray"><span>${b.color}</span></span>
+        <span style="margin:0 4px">＋ごはん・卵焼き</span>
+      </div>`;
+    box.appendChild(row);
+  });
+}
+
+function renderStock(){
+  // クイック追加ボタン
+  function fill(elId,names,cls){
+    const box=document.getElementById(elId); box.innerHTML="";
+    names.forEach(n=>{
+      const on=state.have.includes(n);
+      const b=document.createElement("button");
+      b.className="qa "+cls+(on?" on":"");
+      b.textContent=n;
+      b.onclick=()=>toggleHave(n);
+      box.appendChild(b);
+    });
+  }
+  fill("qaVeg",QUICK.veg,"veg");
+  fill("qaMeat",QUICK.meat,"meat");
+  fill("qaOther",QUICK.other,"other");
+  // クイックリスト外で「ある」になっている物
+  const known=[...QUICK.veg,...QUICK.meat,...QUICK.other];
+  const extra=state.have.filter(n=>!known.includes(n));
+  const ex=document.getElementById("haveExtra");
+  ex.innerHTML = extra.length
+    ? `<div class="qa-label">その他「ある」もの</div>`+extra.map(n=>`<span class="have-extra-chip">${n}<span onclick="toggleHave('${n}')">×</span></span>`).join("")
+    : "";
+  // pantry
+  const pl=document.getElementById("pantryList"); pl.innerHTML="";
+  pantry.forEach((p,idx)=>{
+    const t=document.createElement("span");
+    t.style.cssText="display:inline-flex;align-items:center;gap:5px;background:var(--line2);border-radius:999px;padding:3px 10px;font-size:12.5px";
+    t.innerHTML=`${p} <span class="iconbtn" style="font-size:13px" onclick="delPantry(${idx})">×</span>`;
+    pl.appendChild(t);
+  });
+}
+
+/* ---- 買い物リスト計算（献立に必要 − 「ある」もの） ---- */
+function computeShopping(){
+  const need={}; // name -> {qty, unit, cat, uses:Set}
+  function add(name,qty,unit,dishName){
+    if(!qty || qty<=0) return;
+    if(pantry.includes(name)) return;           // 常備調味料・常備食材は出さない
+    if(!need[name]) need[name]={qty:0,unit:unit||(ING[name]?ING[name].unit:""),cat:(ING[name]?ING[name].cat:"乾物"),uses:new Set()};
+    need[name].qty+=qty;
+    need[name].uses.add(dishName);
+  }
+  DAYS.forEach(d=>{ const r=RBY[state.dinners[d]]; if(r) r.ing.forEach(([n,q,u])=>add(n,q,u,r.name)); });
+  state.tsuku.forEach(id=>{ const r=RBY[id]; if(r) r.ing.forEach(([n,q,u])=>add(n,q,u,r.name)); });
+  RBY["b_extra"].ing.forEach(([n,q,u])=>add(n,q,u,"お弁当"));
+
+  const buy=[], excluded=[];
+  Object.entries(need).forEach(([name,o])=>{
+    const item={name,qty:Math.round(o.qty*100)/100,unit:o.unit,cat:o.cat,uses:[...o.uses]};
+    if(isStocked(name)) excluded.push(item); else buy.push(item);
+  });
+  return {buy,excluded};
+}
+
+function fmtQty(it){ return it.unit==="g" ? `約${it.qty}g` : `${it.qty}${it.unit}`; }
+
+function renderShop(){
+  const {buy,excluded}=computeShopping();
+  // サマリー
+  const sum=document.getElementById("buySummary");
+  sum.innerHTML=`
+    <div class="buy-summary">
+      <div><div class="bignum">${buy.length}</div><div class="bslabel">買うもの（点）</div></div>
+      <div class="bsright">在庫にある${excluded.length}点は除外済み<br>常備の調味料・麺・缶詰は表示しません</div>
+    </div>`;
+  // 買うものリスト
+  const box=document.getElementById("shopList"); box.innerHTML="";
+  if(buy.length===0){
+    box.innerHTML=`<div class="empty">買うものはありません。今の在庫で今週の献立がまかなえます 🎉</div>`;
+  } else {
+    CAT_ORDER.forEach(cat=>{
+      const items=buy.filter(x=>x.cat===cat); if(items.length===0)return;
+      const sec=document.createElement("div"); sec.className="shop-cat";
+      sec.innerHTML=`<h3>${CAT_LABEL[cat]}（${items.length}）</h3>`;
+      items.forEach(it=>{
+        const checked=!!state.shopChecked[it.name];
+        const el=document.createElement("label");
+        el.className="shop-item"+(checked?" done":"");
+        el.innerHTML=`
+          <input type="checkbox" ${checked?"checked":""} onchange="toggleShop('${it.name}',this.checked)">
+          <div class="si-main">
+            <div><span class="si-name">${it.name}</span><span class="si-qty">${fmtQty(it)}</span></div>
+            <div class="si-memo">使い切り：${it.uses.join(" ／ ")}</div>
+          </div>`;
+        sec.appendChild(el);
+      });
+      box.appendChild(sec);
+    });
+  }
+  // 除外（在庫にある）
+  const exBox=document.getElementById("haveExcluded");
+  exBox.innerHTML = excluded.length
+    ? `<div class="excluded-box"><h3>在庫にあるので除外（${excluded.length}）</h3>${excluded.map(it=>`<span class="ex-chip">${it.name}</span>`).join("")}</div>`
+    : "";
+}
+
+let currentFilter="全";
+function renderRecipes(filter=currentFilter){
+  currentFilter=filter;
+  const grid=document.getElementById("recipeGrid"); grid.innerHTML="";
+  let list=RECIPES.filter(r=>r.kind!=="bento");
+  if(filter==="お気に入り") list=list.filter(r=>isFav(r.id));
+  else if(filter==="作り置き") list=list.filter(r=>r.kind==="tsukurioki");
+  else if(["和","中","洋","麺"].includes(filter)) list=list.filter(r=>r.genre===filter);
+  if(list.length===0){ grid.innerHTML=`<div class="empty">${filter==="お気に入り"?"お気に入りはまだありません。♡ をタップして登録できます。":"該当なし"}</div>`; return; }
+  list.forEach(r=>{
+    const g=r.kind==="tsukurioki"?"作り置き":r.genre;
+    const card=document.createElement("div");
+    card.className="rcard";
+    card.innerHTML=`
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <span class="gchip g-${g}">${g}</span>
+        <button class="heart${isFav(r.id)?" on":""}" onclick="event.stopPropagation();toggleFav('${r.id}')">${isFav(r.id)?"♥":"♡"}</button>
+      </div>
+      <div class="rn">${r.name}</div>
+      <div class="rm">約${r.time}分${r.pressure?" ・圧力鍋":""}${r.keep?" ・"+r.keep:""}</div>`;
+    card.querySelector(".rn").onclick=()=>openRecipe(r.id);
+    card.querySelector(".rm").onclick=()=>openRecipe(r.id);
+    grid.appendChild(card);
+  });
+}
+
+function renderFilter(){
+  const f=document.getElementById("rFilter");
+  const opts=["全","和","中","洋","麺","作り置き","お気に入り"];
+  f.innerHTML=opts.map(o=>`<button class="${o===currentFilter?"on":""}" onclick="filterRecipes('${o}',this)">${o==="全"?"すべて":(o==="お気に入り"?"♥ お気に入り":o)}</button>`).join("");
+}
+
+/* ============================================================
+   モーダル
+============================================================ */
+function openRecipe(id){
+  const r=RBY[id]; if(!r)return;
+  const g=r.kind==="tsukurioki"?"作り置き":(r.kind==="bento"?"弁当":r.genre);
+  const box=document.getElementById("modalBox");
+  box.innerHTML=`
+    <div class="mh" style="position:relative">
+      <span class="close-x" onclick="closeModal()">×</span>
+      <h3>${r.name} <button class="heart${isFav(r.id)?" on":""}" style="font-size:20px" onclick="toggleFav('${r.id}');openRecipe('${r.id}')">${isFav(r.id)?"♥":"♡"}</button></h3>
+      <span class="gchip g-${g}">${g}</span>
+      <span class="dish-meta" style="margin-left:8px">約${r.time}分${r.pressure?" ・圧力鍋":""}${r.keep?" ・"+r.keep:""}</span>
+    </div>
+    <div class="mb">
+      <h4>材料（2人分${r.kind==="tsukurioki"?"・作り置き量":""}）</h4>
+      <ul class="ing-list">${r.ing.length?r.ing.map(([n,q,u])=>`<li><span>${n}</span><span class="iq">${q?q:""}${u}</span></li>`).join(""):'<li><span>※ 作り置きや常備品を活用</span></li>'}</ul>
+      <h4>作り方</h4>
+      <ul>${r.steps.map(s=>`<li>${s}</li>`).join("")}</ul>
+    </div>`;
+  document.getElementById("modalBg").classList.add("open");
+}
+function closeModal(){ document.getElementById("modalBg").classList.remove("open"); }
+
+function showHelp(){
+  const box=document.getElementById("modalBox");
+  box.innerHTML=`
+    <div class="mh" style="position:relative">
+      <span class="close-x" onclick="closeModal()">×</span>
+      <h3>使い方</h3>
+      <span class="dish-meta">3ステップで今週の買い物リストまで</span>
+    </div>
+    <div class="mb">
+      <ol class="help-steps">
+        <li><b>「在庫」タブ</b>で、家にある食材のボタンをタップして「ある」にする（数量は気にしなくてOK）。</li>
+        <li><b>「今週の献立」タブ</b>で夕食を選ぶ。ジャンル（和・中・洋・麺）で候補が変わり、「おまかせ」でランダム提案。<b>「在庫でできる献立にする」</b>を押すと、買い物が少なく済む組み合わせに自動で組み替えます。</li>
+        <li><b>「買い物リスト」タブ</b>に、買い足しが必要な物だけが出ます。買い終えたらチェックして「買った物を『ある』に」。</li>
+      </ol>
+      <h4>便利な機能</h4>
+      <ul>
+        <li>各曜日に<b>「在庫でOK」/「買い足し◯」</b>を表示。作り置きにも同じ表示が出ます。</li>
+        <li><b>♡（お気に入り）</b>を登録すると、おまかせや自動組み替えで優先されます。</li>
+        <li>献立を作ったら<b>「この献立を作った記録」</b>。直近1〜2週間に作った料理は次回避けます（期間は切替可）。</li>
+        <li>調味料・麺・缶詰は常備扱いで買い物リストには出ません（「在庫」タブ下部で編集可）。</li>
+      </ul>
+      <h4>データについて</h4>
+      <ul>
+        <li>入力内容はこの端末のブラウザに<b>自動保存</b>されます。</li>
+        <li>機種変更や別の端末へ移すときは<b>「書き出し」でJSON保存</b>→新端末で「読み込み」。</li>
+      </ul>
+      <div style="margin-top:16px;text-align:center"><button class="btn primary" onclick="closeModal()">はじめる</button></div>
+    </div>`;
+  document.getElementById("modalBg").classList.add("open");
+}
+
+/* ============================================================
+   操作ハンドラ
+============================================================ */
+function changeGenre(d,g){
+  const cand=dinnerOptions(g); if(cand.length){ state.dinners[d]=cand[0].id; }
+  save(); renderWeek(); renderShop();
+}
+function changeDish(d,id){ state.dinners[d]=id; save(); renderWeek(); renderShop(); }
+function omakase(d){
+  const g=genreOf(state.dinners[d])||"和";
+  let cand=dinnerOptions(g);
+  const recent=recentDishIds();
+  const cur=state.dinners[d];
+  // 直近に作っていない＆今と違うものを優先、無ければ全体から
+  let pool=cand.filter(r=>!recent.has(r.id) && r.id!==cur);
+  if(pool.length===0) pool=cand.filter(r=>r.id!==cur);
+  if(pool.length===0) pool=cand;
+  // お気に入りがあれば優先的に
+  const favPool=pool.filter(r=>isFav(r.id));
+  const pick=(favPool.length && Math.random()<0.6)?favPool:pool;
+  state.dinners[d]=pick[Math.floor(Math.random()*pick.length)].id;
+  save(); renderWeek(); renderShop();
+}
+function toggleTsuku(id,on){
+  if(on){ if(!state.tsuku.includes(id))state.tsuku.push(id); }
+  else { state.tsuku=state.tsuku.filter(x=>x!==id); }
+  save(); renderTsuku(); renderShop();
+}
+
+function toggleHave(name){
+  if(state.have.includes(name)) state.have=state.have.filter(x=>x!==name);
+  else state.have.push(name);
+  save(); renderStock(); renderShop();
+}
+function addFree(){
+  const name=document.getElementById("addName").value.trim(); if(!name){toast("食材名を入れてください");return;}
+  if(!state.have.includes(name)) state.have.push(name);
+  document.getElementById("addName").value="";
+  save(); renderStock(); renderShop(); toast(name+" を「ある」に追加");
+}
+function addPantry(){ const v=document.getElementById("addPantry").value.trim(); if(!v)return; if(!pantry.includes(v))pantry.push(v); document.getElementById("addPantry").value=""; save(); renderStock(); renderShop(); }
+function delPantry(i){ pantry.splice(i,1); save(); renderStock(); renderShop(); }
+
+function toggleShop(name,on){ state.shopChecked[name]=on; save(); renderShop(); }
+function addCheckedToInv(){
+  const {buy}=computeShopping(); let n=0;
+  buy.forEach(it=>{
+    if(state.shopChecked[it.name]){
+      if(!state.have.includes(it.name)) state.have.push(it.name);
+      state.shopChecked[it.name]=false; n++;
+    }
+  });
+  if(n===0){ toast("チェックされた食材がありません"); return; }
+  save(); renderStock(); renderShop(); toast(n+"品を「ある」に追加しました");
+}
+
+function resetPlan(){
+  if(!confirm("夕食・作り置きの選択を初期状態に戻します。よろしいですか？（在庫はそのまま）"))return;
+  state.dinners={...DEFAULT_DINNERS}; state.tsuku=[...DEFAULT_TSUKU];
+  save(); renderWeek(); renderTsuku(); renderShop(); toast("献立をリセットしました");
+}
+
+/* 書き出し・読み込み */
+function exportData(){
+  const blob=new Blob([JSON.stringify({state,pantry},null,2)],{type:"application/json"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+  a.download="kondate_"+new Date().toISOString().slice(0,10)+".json"; a.click();
+  toast("JSONを書き出しました");
+}
+function importData(e){
+  const f=e.target.files[0]; if(!f)return;
+  const rd=new FileReader();
+  rd.onload=()=>{ try{ const d=JSON.parse(rd.result); if(d.state){state=d.state; if(!Array.isArray(state.have))state.have=[]; if(!Array.isArray(state.fav))state.fav=[]; if(!Array.isArray(state.history))state.history=[]; if(!state.avoidWeeks)state.avoidWeeks=2;} if(d.pantry)pantry=d.pantry; save(); renderAll(); toast("読み込みました"); }catch(err){ toast("読み込みに失敗しました"); } };
+  rd.readAsText(f); e.target.value="";
+}
+
+/* タブ・トースト */
+function switchTab(name){
+  document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active",t.dataset.tab===name));
+  document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("active",p.id==="panel-"+name));
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+let toastTimer;
+function toast(msg){ const t=document.getElementById("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove("show"),2200); }
+function filterRecipes(f,btn){ document.querySelectorAll("#rFilter button").forEach(b=>b.classList.remove("on")); btn.classList.add("on"); currentFilter=f; renderRecipes(f); }
+
+function renderAll(){ renderWeek(); renderTsuku(); renderBento(); renderStock(); renderShop(); renderRecipes(); renderHistoryInfo(); }
+
+/* 初期化 */
+document.querySelectorAll(".tab").forEach(t=>t.addEventListener("click",()=>switchTab(t.dataset.tab)));
+const hadData=load();
+renderFilter();
+renderAll();
+if(!hadData) showHelp();   // 初回は使い方を表示
+</script>
+</body>
+</html>
